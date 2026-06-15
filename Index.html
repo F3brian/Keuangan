@@ -1,1 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<title>Catatan Keuangan Bulanan</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f5f5f7;margin:0}
+.container{max-width:500px;margin:auto;padding:20px}
+.card{background:white;border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,0.05)}
+h2{margin:0 0 16px 0;color:#1d1d1f;font-size:20px}
+.saldo{font-size:42px;font-weight:600;color:#34c759;text-align:center}
+.label{color:#8e8e93;font-size:14px;text-align:center}
+.bulan{font-size:16px;color:#007aff;text-align:center;margin-top:5px}
+input,select,button{width:100%;padding:14px;border-radius:12px;border:1px solid #d2d2d7;font-size:16px;margin-top:8px;box-sizing:border-box}
+button{background:#007aff;color:white;border:none;font-weight:600;cursor:pointer}
+.riwayat{max-height:250px;overflow-y:auto}
+.item{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #f0f0f0}
+.item-info{display:flex;flex-direction:column}
+.item-catatan{font-size:15px;font-weight:500;color:#1d1d1f}
+.item-tanggal{font-size:11px;color:#8e8e93}
+.masuk{color:#34c759;font-weight:600}
+.keluar{color:#ff3b30;font-weight:600}
+.tab{display:flex;gap:8px;margin-bottom:16px}
+.tab button{flex:1;background:#e5e5ea;color:#1d1d1f}
+.tab button.active{background:#007aff;color:white}
+.hidden{display:none}
+.rekap-item{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #f0f0f0;font-size:15px}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <div class="label">Saldo Bulan Ini</div>
+    <div class="saldo" id="saldo">Rp 0</div>
+    <div class="bulan" id="bulan"></div>
+  </div>
 
+  <div class="card">
+    <h2>Tambah Transaksi</h2>
+    <select id="jenis">
+      <option value="masuk">Pemasukan</option>
+      <option value="keluar">Pengeluaran</option>
+    </select>
+    <input id="catatan" placeholder="Keterangan: Gaji, Telur, Transport">
+    <input id="jumlah" type="number" placeholder="Jumlah Rp">
+    <button onclick="tambah()">Simpan</button>
+  </div>
+
+  <div class="tab">
+    <button id="btn-bulan" class="active" onclick="gantiTab('bulan')">Bulan Ini</button>
+    <button id="btn-rekap" onclick="gantiTab('rekap')">Rekap Bulanan</button>
+  </div>
+
+  <div class="card" id="tab-bulan">
+    <h2>Riwayat Bulan Ini</h2>
+    <div class="riwayat" id="riwayat"></div>
+  </div>
+
+  <div class="card hidden" id="tab-rekap">
+    <h2>Rekapitulasi</h2>
+    <div class="rekap-item">
+      <span>Total Pemasukan</span>
+      <span id="rekap-masuk" style="color:#34c759">Rp 0</span>
+    </div>
+    <div class="rekap-item">
+      <span>Total Pengeluaran</span>
+      <span id="rekap-keluar" style="color:#ff3b30">Rp 0</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Inisialisasi data (menggunakan localStorage agar tersimpan di HP/Browser)
+  let transaksi = JSON.parse(localStorage.getItem('dataTransaksi')) || [];
+
+  // Menentukan nama bulan saat ini
+  const daftarBulan = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  const date = new Date();
+  document.getElementById('bulan').innerText = `${daftarBulan[date.getMonth()]} ${date.getFullYear()}`;
+
+  function formatRupiah(angka) {
+    return 'Rp ' + angka.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
+
+  function formatTanggal(tglString) {
+    const tgl = new Date(tglString);
+    return `${tgl.getDate().toString().padStart(2, '0')}/${(tgl.getMonth()+1).toString().padStart(2, '0')}/${tgl.getFullYear()}`;
+  }
+
+  function perbaruiTampilan() {
+    // Hitung Saldo
+    let totalMasuk = 0;
+    let totalKeluar = 0;
+    
+    transaksi.forEach(t => {
+      if (t.jenis === 'masuk') totalMasuk += t.jumlah;
+      else totalKeluar += t.jumlah;
+    });
+
+    let saldo = totalMasuk - totalKeluar;
+    document.getElementById('saldo').innerText = formatRupiah(saldo);
+    
+    // Warnai saldo berdasarkan nilai
+    if(saldo < 0) {
+      document.getElementById('saldo').style.color = '#ff3b30';
+    } else {
+      document.getElementById('saldo').style.color = '#34c759';
+    }
+
+    // Tampilkan Riwayat Bulan Ini
+    let riwayatHTML = '';
+    // Membalik agar yang terbaru muncul di atas
+    [...transaksi].reverse().forEach(t => {
+      let kelas = t.jenis === 'masuk' ? 'masuk' : 'keluar';
+      let simbol = t.jenis === 'masuk' ? '+' : '-';
+      riwayatHTML += `
+        <div class="item">
+          <div class="item-info">
+            <span class="item-catatan">${t.catatan}</span>
+            <span class="item-tanggal">${formatTanggal(t.tanggal)}</span>
+          </div>
+          <span class="${kelas}">${simbol} ${formatRupiah(t.jumlah)}</span>
+        </div>
+      `;
+    });
+    
+    if (transaksi.length === 0) {
+      riwayatHTML = '<div style="color:#8e8e93;text-align:center;padding:20px">Belum ada transaksi</div>';
+    }
+    document.getElementById('riwayat').innerHTML = riwayatHTML;
+
+    // Perbarui Rekap
+    document.getElementById('rekap-masuk').innerText = formatRupiah(totalMasuk);
+    document.getElementById('rekap-keluar').innerText = formatRupiah(totalKeluar);
+    
+    // Simpan ke memori
+    localStorage.setItem('dataTransaksi', JSON.stringify(transaksi));
+  }
+
+  function tambah() {
+    let jenis = document.getElementById('jenis').value;
+    let catatan = document.getElementById('catatan').value;
+    let jumlah = parseInt(document.getElementById('jumlah').value);
+
+    if (!catatan || isNaN(jumlah) || jumlah <= 0) {
+      alert('Mohon isi catatan dan jumlah dengan benar!');
+      return;
+    }
+
+    let dataBaru = {
+      jenis: jenis,
+      catatan: catatan,
+      jumlah: jumlah,
+      tanggal: new Date().toISOString()
+    };
+
+    // Tambah data dan reset input
+    transaksi.push(dataBaru);
+    document.getElementById('catatan').value = '';
+    document.getElementById('jumlah').value = '';
+
+    perbaruiTampilan();
+    alert('Transaksi berhasil disimpan!');
+  }
+
+  function gantiTab(tabName) {
+    const tabBulan = document.getElementById('tab-bulan');
+    const tabRekap = document.getElementById('tab-rekap');
+    const btnBulan = document.getElementById('btn-bulan');
+    const btnRekap = document.getElementById('btn-rekap');
+
+    if (tabName === 'bulan') {
+      tabBulan.classList.remove('hidden');
+      tabRekap.classList.add('hidden');
+      btnBulan.classList.add('active');
+      btnRekap.classList.remove('active');
+    } else {
+      tabBulan.classList.add('hidden');
+      tabRekap.classList.remove('hidden');
+      btnBulan.classList.remove('active');
+      btnRekap.classList.add('active');
+    }
+  }
+
+  // Muat data saat pertama kali dibuka
+  perbaruiTampilan();
+</script>
+</body>
+</html>
